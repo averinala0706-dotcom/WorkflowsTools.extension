@@ -44,8 +44,13 @@ EXCLUDED_BIC_IDS = set([
 ROOMS_BIC_ID = int(BuiltInCategory.OST_Rooms)
 
 
+def get_id_value(eid):
+    """Возвращает числовой ID элемента (совместимо с Revit 2022-2023 и 2024-2026)."""
+    return eid.Value if hasattr(eid, "Value") else eid.IntegerValue
+
+
 def get_tagged_ids_in_view(view_id):
-    """Возвращает множество ElementId (int) всех элементов и помещений, промаркированных на виде."""
+    """Возвращает множество ID всех элементов и помещений, промаркированных на виде."""
     tagged_ids = set()
 
     # Обычные марки (IndependentTag)
@@ -59,11 +64,11 @@ def get_tagged_ids_in_view(view_id):
         if hasattr(tag, "GetTaggedLocalElementIds"):
             for eid in tag.GetTaggedLocalElementIds():
                 if eid != ElementId.InvalidElementId:
-                    tagged_ids.add(eid.IntegerValue)
+                    tagged_ids.add(get_id_value(eid))
         elif hasattr(tag, "TaggedLocalElementId"):
             eid = tag.TaggedLocalElementId
             if eid != ElementId.InvalidElementId:
-                tagged_ids.add(eid.IntegerValue)
+                tagged_ids.add(get_id_value(eid))
 
     # Марки помещений (RoomTag)
     spatial_tags = (
@@ -74,7 +79,7 @@ def get_tagged_ids_in_view(view_id):
     )
     for stag in spatial_tags:
         if isinstance(stag, RoomTag) and stag.Room is not None:
-            tagged_ids.add(stag.Room.Id.IntegerValue)
+            tagged_ids.add(get_id_value(stag.Room.Id))
 
     return tagged_ids
 
@@ -142,7 +147,7 @@ def collect_model_categories_in_view(view_id):
         cat = el.Category
         if cat is None:
             continue
-        cat_id = cat.Id.IntegerValue
+        cat_id = get_id_value(cat.Id)
         if cat_id in EXCLUDED_BIC_IDS:
             continue
         if cat.CategoryType == CategoryType.Model or cat_id == ROOMS_BIC_ID:
@@ -189,7 +194,7 @@ def main():
         cat_name, elems = elements_by_label[item]
         for el in elems:
             total_checked += 1
-            if el.Id.IntegerValue not in tagged_ids:
+            if get_id_value(el.Id) not in tagged_ids:
                 untagged_ids.append(el.Id)
                 fam, typ = get_element_label(el)
                 mark_p = el.get_Parameter(BuiltInParameter.ALL_MODEL_MARK)
