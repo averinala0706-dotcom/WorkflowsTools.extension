@@ -1,6 +1,6 @@
 # WorkflowsTools.extension
 
-Набор лёгких **Read-Only** инструментов для Autodesk Revit (**2022–2026**) на базе **pyRevit**.  
+Набор лёгких инструментов для Autodesk Revit (**2022–2026**) на базе **pyRevit**: автоматизация проверок и оформления.  
 Протестировано в Revit 2022 и Revit 2026 (учтён переход с `ElementId.IntegerValue` на `ElementId.Value`). Revit 2027 пока не тестировался.  
 Автор: Telegram-канал [@Workflow_s](https://t.me/Workflow_s)
 
