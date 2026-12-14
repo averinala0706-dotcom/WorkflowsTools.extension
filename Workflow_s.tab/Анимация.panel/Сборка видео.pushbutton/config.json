@@ -1,0 +1,188 @@
+{
+  "title": "ДИЗАЙН-ПРОЕКТ ИНТЕРЬЕРА",
+  "subtitle": "Пошаговая сборка",
+  "output_dir": "",
+  "phases": {
+    "existing": "Существующие",
+    "new": "Монтаж"
+  },
+  "phase_filters": {
+    "all": "Показать все",
+    "prev_dem": "Показать предыдущую + снос",
+    "prev_new": "Показать предыдущую + новую"
+  },
+  "export": {
+    "pixel_size": 1440,
+    "preview_pixel_size": 800,
+    "final_display_style": "ShadingWithEdges",
+    "hide_ceilings_on_interior": true,
+    "hide_ceilings_on_finish": true
+  },
+  "video": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "transition_sec": 0.35,
+    "final_zoom": 1.18,
+    "bg_color": [255, 255, 255],
+    "text_color": [24, 24, 27],
+    "muted_color": [113, 113, 122],
+    "accent_blue": [37, 99, 235],
+    "accent_green": [16, 163, 92],
+    "accent_red": [220, 38, 38],
+    "accent_orange": [245, 130, 32],
+    "accent_dark": [24, 24, 27],
+    "ghost_transparency": 85
+  },
+  "keywords": {
+    "finish_walls": ["Отделка", "Зеркало", "Штукатурка", "Плитка", "Обои", "Рейка", "Панели", "Плинтус"]
+  },
+  "stages": [
+    {
+      "id": "obmer",
+      "enabled": true,
+      "label": "01 · Обмер",
+      "badge_color": [24, 24, 27],
+      "duration": 2.0
+    },
+    {
+      "id": "demontazh",
+      "enabled": true,
+      "label": "02 · Демонтаж",
+      "badge_color": [235, 75, 45],
+      "duration_mark": 1.6,
+      "duration_done": 1.2
+    },
+    {
+      "id": "walls",
+      "enabled": true,
+      "label": "03 · Монтаж стен",
+      "badge_color": [37, 99, 235],
+      "groups": 3,
+      "duration_step": 0.9,
+      "duration_done": 1.2
+    },
+    {
+      "id": "doors",
+      "enabled": true,
+      "label": "04 · Двери и окна",
+      "badge_color": [37, 99, 235],
+      "categories": ["OST_Doors", "OST_Windows"],
+      "duration_mark": 1.2,
+      "duration_done": 1.0
+    },
+    {
+      "id": "finish",
+      "enabled": true,
+      "label": "05 · Отделка",
+      "badge_color": [37, 99, 235],
+      "categories": ["OST_Floors", "OST_StairsRailing"],
+      "include_finish_walls": true,
+      "duration_mark": 1.2,
+      "duration_done": 1.0
+    },
+    {
+      "id": "furniture",
+      "enabled": true,
+      "label": "06 · Мебель",
+      "badge_color": [37, 99, 235],
+      "categories": ["OST_Furniture", "OST_GenericModel", "OST_Casework"],
+      "duration_mark": 1.2,
+      "duration_done": 1.0
+    },
+    {
+      "id": "plumbing",
+      "enabled": true,
+      "label": "07 · Сантехника",
+      "badge_color": [37, 99, 235],
+      "categories": ["OST_PlumbingFixtures"],
+      "duration_mark": 1.2,
+      "duration_done": 1.0
+    },
+    {
+      "id": "electric",
+      "enabled": true,
+      "label": "08 · Электрика",
+      "badge_color": [220, 38, 38],
+      "electrical_categories": ["OST_ElectricalFixtures"],
+      "lighting_categories": ["OST_LightingFixtures"],
+      "duration": 2.4
+    },
+    {
+      "id": "final",
+      "enabled": true,
+      "label": "09 · Готовый интерьер",
+      "badge_color": [16, 128, 72],
+      "duration": 2.8
+    }
+  ],
+  "building_stages": [
+    {
+      "id": "b_obmer",
+      "label": "01 · Существующее",
+      "badge_color": [24, 24, 27],
+      "duration": 2.0
+    },
+    {
+      "id": "b_demontazh",
+      "label": "02 · Демонтаж",
+      "badge_color": [235, 75, 45],
+      "duration_mark": 1.6,
+      "duration_done": 1.2
+    },
+    {
+      "id": "b_site",
+      "label": "03 · Основание и участок",
+      "badge_color": [71, 85, 105],
+      "categories": ["OST_Topography", "OST_Toposolid", "OST_Site", "OST_StructuralFoundation", "OST_EdgeSlab"],
+      "duration_mark": 1.4,
+      "duration_done": 1.0
+    },
+    {
+      "id": "b_frame",
+      "label": "04 · Каркас и колонны",
+      "badge_color": [37, 99, 235],
+      "categories": ["OST_StructuralColumns", "OST_StructuralFraming"],
+      "duration_mark": 1.4,
+      "duration_done": 1.0
+    },
+    {
+      "id": "b_floors",
+      "label": "05 · Перекрытия и лестницы",
+      "badge_color": [16, 163, 92],
+      "categories": ["OST_Floors", "OST_Stairs", "OST_Ramps"],
+      "duration_mark": 1.4,
+      "duration_done": 1.0
+    },
+    {
+      "id": "b_walls",
+      "label": "06 · Стены",
+      "badge_color": [37, 99, 235],
+      "groups": 3,
+      "duration_step": 0.9,
+      "duration_done": 1.0
+    },
+    {
+      "id": "b_glazing",
+      "label": "07 · Витражи, окна и двери",
+      "badge_color": [14, 165, 233],
+      "categories": ["OST_Windows", "OST_Doors", "OST_CurtainWallPanels", "OST_CurtainWallMullions"],
+      "duration_mark": 1.4,
+      "duration_done": 1.0
+    },
+    {
+      "id": "b_roof",
+      "label": "08 · Кровля и ограждения",
+      "badge_color": [245, 130, 32],
+      "categories": ["OST_Roofs", "OST_StairsRailing", "OST_GenericModel", "OST_SpecialityEquipment"],
+      "duration_mark": 1.4,
+      "duration_done": 1.0
+    },
+    {
+      "id": "b_final",
+      "label": "09 · Готовое здание",
+      "badge_color": [16, 128, 72],
+      "duration": 2.8
+    }
+  ]
+}
