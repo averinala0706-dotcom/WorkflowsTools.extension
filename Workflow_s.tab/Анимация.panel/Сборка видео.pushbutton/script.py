@@ -240,12 +240,29 @@ def run_export_and_build(view, cfg, options, preview_only=False):
     phases = list(doc.Phases)
     view_phase_id = view.get_Parameter(BuiltInParameter.VIEW_PHASE).AsElementId()
     view_phase = doc.GetElement(view_phase_id) if eid_val(view_phase_id) != eid_val(ElementId.InvalidElementId) else phases[-1]
-    ph_exist = find_phase_by_names(
+
+    def resolve_phase(opt_id_val, fallback):
+        if opt_id_val is not None:
+            for p in phases:
+                if eid_val(p.Id) == opt_id_val:
+                    return p
+        return fallback
+
+    ph_exist_def = find_phase_by_names(
         phases, [cfg["phases"]["existing"], u"Существующие", u"Existing", u"Обмер"], phases[0]
     )
-    ph_new = find_phase_by_names(
-        phases, [cfg["phases"]["new"], u"Монтаж", u"Новая конструкция", u"New Construction"], view_phase
+    ph_new_def = find_phase_by_names(
+        phases, [cfg["phases"]["new"], u"Монтаж", u"Новая конструкция", u"New Construction"],
+        phases[1] if len(phases) >= 3 else view_phase
     )
+    ph_finish_def = find_phase_by_names(
+        phases, [u"Отделка", u"Чистовая", u"Finish"],
+        phases[-1] if len(phases) >= 3 else ph_new_def
+    )
+
+    ph_exist = resolve_phase(options.get("phase_exist_id"), ph_exist_def)
+    ph_new = resolve_phase(options.get("phase_new_id"), ph_new_def)
+    ph_finish = resolve_phase(options.get("phase_finish_id"), ph_finish_def)
 
     p_filters = list(FilteredElementCollector(doc).OfClass(PhaseFilter))
     view_pf_id = view.get_Parameter(BuiltInParameter.VIEW_PHASE_FILTER).AsElementId()
@@ -315,7 +332,9 @@ def run_export_and_build(view, cfg, options, preview_only=False):
         return False
 
     ph_new_val = eid_val(ph_new.Id)
-    dem_elems = [e.Id for e in doc_elems if eid_val(e.DemolishedPhaseId) == ph_new_val]
+    ph_finish_val = eid_val(ph_finish.Id)
+    active_new_vals = set([ph_new_val, ph_finish_val])
+    dem_elems = [e.Id for e in doc_elems if eid_val(e.DemolishedPhaseId) in active_new_vals]
 
     new_walls_objs = [
         e for e in doc_elems
@@ -326,10 +345,15 @@ def run_export_and_build(view, cfg, options, preview_only=False):
 
     finish_walls = [
         e.Id for e in doc_elems
-        if isinstance(e, Wall) and eid_val(e.CreatedPhaseId) == ph_new_val and is_finish_wall(e)
+        if isinstance(e, Wall) and (
+            (eid_val(e.CreatedPhaseId) in active_new_vals and is_finish_wall(e))
+            or (ph_finish_val != ph_new_val and eid_val(e.CreatedPhaseId) == ph_finish_val)
+        )
     ]
 
-    def collect_by_cats(cat_names):
+    def collect_by_cats(cat_names, phase_vals=None):
+        if phase_vals is None:
+            phase_vals = active_new_vals
         cat_vals = set()
         for cn in cat_names:
             bic = cat_id_from_name(cn)
@@ -337,7 +361,7 @@ def run_export_and_build(view, cfg, options, preview_only=False):
                 cat_vals.add(int(bic))
         return [
             e.Id for e in doc_elems
-            if eid_val(e.CreatedPhaseId) == ph_new_val and eid_val(e.Category.Id) in cat_vals
+            if eid_val(e.CreatedPhaseId) in phase_vals and eid_val(e.Category.Id) in cat_vals
         ]
 
     stage_map = {s["id"]: s for s in cfg["stages"]}
@@ -649,6 +673,12 @@ def run_export_and_build(view, cfg, options, preview_only=False):
                 if enabled_map.get("finish", True):
                     st = stage_map["finish"]
                     with revit.Transaction("Stage 5 Mark"):
+                        if ph_finish_val != ph_new_val:
+                            view.get_Parameter(BuiltInParameter.VIEW_PHASE).Set(ph_finish.Id)
+                            future_after_finish = furniture_ids + plumbing_ids + elec_fix_ids + light_fix_ids + final_decor_ids
+                            if options["hide_ceilings"]:
+                                future_after_finish = future_after_finish + ceilings_ids
+                            safe_hide(doc, view, future_after_finish)
                         safe_unhide(doc, view, finish_ids)
                         for eid in finish_cat_ids:
                             view.SetElementOverrides(eid, ogs_green)
@@ -664,9 +694,22 @@ def run_export_and_build(view, cfg, options, preview_only=False):
                     snap("finish_done", 5, st["label"], st["badge_color"], st["duration_done"])
                 else:
                     with revit.Transaction("Stage 5 Unhide"):
+                        if ph_finish_val != ph_new_val:
+                            view.get_Parameter(BuiltInParameter.VIEW_PHASE).Set(ph_finish.Id)
+                            future_after_finish = furniture_ids + plumbing_ids + elec_fix_ids + light_fix_ids + final_decor_ids
+                            if options["hide_ceilings"]:
+                                future_after_finish = future_after_finish + ceilings_ids
+                            safe_hide(doc, view, future_after_finish)
                         safe_unhide(doc, view, finish_ids)
                         for eid in finish_wall_ids:
                             view.SetElementOverrides(eid, ogs_wall_transp)
+            elif ph_finish_val != ph_new_val:
+                with revit.Transaction("Stage 5 Phase"):
+                    view.get_Parameter(BuiltInParameter.VIEW_PHASE).Set(ph_finish.Id)
+                    future_after_finish = furniture_ids + plumbing_ids + elec_fix_ids + light_fix_ids + final_decor_ids
+                    if options["hide_ceilings"]:
+                        future_after_finish = future_after_finish + ceilings_ids
+                    safe_hide(doc, view, future_after_finish)
 
             # Начиная с мебели гарантированно скрываем потолки, если выбрана опция
             if options["hide_ceilings"] and ceilings_ids:
@@ -791,6 +834,13 @@ def get_project_title_from_stamp(cfg, source_tag="PROJECT_ADDRESS"):
     return cfg.get("title", u"ДИЗАЙН-ПРОЕКТ ИНТЕРЬЕРА")
 
 
+class PhaseItem(object):
+    def __init__(self, phase):
+        self.Phase = phase
+        self.IdVal = eid_val(phase.Id)
+        self.Name = phase.Name
+
+
 class FramePreviewItem(object):
     def __init__(self, title, img_path):
         self.Title = title
@@ -806,6 +856,7 @@ class AnimatorWindow(forms.WPFWindow):
         self.tb_title.Text = get_project_title_from_stamp(cfg, "PROJECT_ADDRESS")
         self.tb_subtitle.Text = cfg.get("subtitle", u"Пошаговая сборка")
         self.tb_output_dir.Text = get_default_output_dir(cfg)
+        self.init_phases()
 
         self.cb_preset.SelectionChanged += self.on_preset_changed
         self.cb_title_source.SelectionChanged += self.on_title_source_changed
@@ -814,6 +865,36 @@ class AnimatorWindow(forms.WPFWindow):
         self.btn_render.Click += self.on_render
         self.btn_config.Click += self.on_open_config
         self.lb_frames.SelectionChanged += self.on_frame_selected
+
+    def init_phases(self):
+        phases = list(doc.Phases)
+        items_exist = [PhaseItem(p) for p in phases]
+        items_new = [PhaseItem(p) for p in phases]
+        items_fin = [PhaseItem(p) for p in phases]
+
+        self.cb_phase_exist.ItemsSource = items_exist
+        self.cb_phase_new.ItemsSource = items_new
+        self.cb_phase_finish.ItemsSource = items_fin
+
+        def pick_idx(items, names, default_idx):
+            lower_names = [n.lower() for n in names]
+            for target in lower_names:
+                for i, it in enumerate(items):
+                    if it.Name.strip().lower() == target:
+                        return i
+            return min(default_idx, len(items) - 1) if items else -1
+
+        self.cb_phase_exist.SelectedIndex = pick_idx(
+            items_exist, [self.cfg["phases"]["existing"], u"Существующие", u"Existing", u"Обмер"], 0
+        )
+        new_def = 1 if len(phases) >= 2 else 0
+        self.cb_phase_new.SelectedIndex = pick_idx(
+            items_new, [self.cfg["phases"]["new"], u"Монтаж", u"Новая конструкция", u"New Construction"], new_def
+        )
+        fin_def = len(phases) - 1
+        self.cb_phase_finish.SelectedIndex = pick_idx(
+            items_fin, [u"Отделка", u"Чистовая", u"Finish"], fin_def
+        )
 
     def on_preset_changed(self, sender, args):
         if self.cb_preset.SelectedItem is None:
@@ -861,6 +942,9 @@ class AnimatorWindow(forms.WPFWindow):
             "output_dir": self.tb_output_dir.Text.strip(),
             "hide_ceilings": bool(self.chk_hide_ceilings.IsChecked),
             "hide_secbox": bool(self.chk_hide_secbox.IsChecked),
+            "phase_exist_id": self.cb_phase_exist.SelectedItem.IdVal if self.cb_phase_exist.SelectedItem else None,
+            "phase_new_id": self.cb_phase_new.SelectedItem.IdVal if self.cb_phase_new.SelectedItem else None,
+            "phase_finish_id": self.cb_phase_finish.SelectedItem.IdVal if self.cb_phase_finish.SelectedItem else None,
             "enabled_stages": {
                 "obmer": bool(self.chk_obmer.IsChecked),
                 "demontazh": bool(self.chk_demontazh.IsChecked),

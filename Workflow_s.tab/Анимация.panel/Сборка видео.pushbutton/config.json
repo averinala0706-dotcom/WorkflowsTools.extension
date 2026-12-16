@@ -32,7 +32,7 @@
     "accent_red": [220, 38, 38],
     "accent_orange": [245, 130, 32],
     "accent_dark": [24, 24, 27],
-    "wall_transparency": 70,
+    "wall_transparency": 90,
     "ghost_transparency": 85
   },
   "keywords": {
