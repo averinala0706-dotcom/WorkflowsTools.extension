@@ -118,7 +118,7 @@ def capture_frame(document, frames_dir, target_name, pixel_size):
     opts.ZoomType = ZoomFitType.FitToPage
     opts.PixelSize = int(pixel_size)
     opts.FilePath = os.path.join(frames_dir, prefix)
-    opts.ExportRange = ExportRange.CurrentView
+    opts.ExportRange = ExportRange.VisibleRegionOfCurrentView
     opts.HLRandWFViewsFileType = ImageFileType.PNG
     opts.ShadowViewsFileType = ImageFileType.PNG
     opts.ImageResolution = ImageResolution.DPI_150
@@ -290,6 +290,16 @@ def run_export_and_build(view, cfg, options, preview_only=False):
     ogs_blue = make_highlight(solid_fill, vcfg.get("accent_blue", [37, 99, 235]))
     ogs_green = make_highlight(solid_fill, vcfg.get("accent_green", [16, 163, 92]))
     ogs_ghost = make_ghost(solid_fill, vcfg.get("ghost_transparency", 85))
+    ogs_wall_transp = OverrideGraphicSettings()
+    ogs_wall_transp.SetSurfaceTransparency(int(vcfg.get("wall_transparency", 70)))
+    ogs_floor_halftone = OverrideGraphicSettings()
+    ogs_floor_halftone.SetHalftone(True)
+    ogs_floor_halftone.SetSurfaceTransparency(60)
+    if solid_fill is not None:
+        gray_floor = Color(225, 225, 225)
+        ogs_floor_halftone.SetSurfaceForegroundPatternId(solid_fill.Id)
+        ogs_floor_halftone.SetSurfaceForegroundPatternColor(gray_floor)
+        ogs_floor_halftone.SetSurfaceForegroundPatternVisible(True)
 
     doc_elems = [
         e for e in FilteredElementCollector(doc).WhereElementIsNotElementType()
@@ -339,6 +349,11 @@ def run_export_and_build(view, cfg, options, preview_only=False):
     plumbing_ids = collect_by_cats(stage_map.get("plumbing", {}).get("categories", []))
     elec_fix_ids = collect_by_cats(stage_map.get("electric", {}).get("electrical_categories", ["OST_ElectricalFixtures"]))
     light_fix_ids = collect_by_cats(stage_map.get("electric", {}).get("lighting_categories", ["OST_LightingFixtures"]))
+    final_decor_ids = collect_by_cats(stage_map.get("final", {}).get("categories", [
+        "OST_Planting", "OST_Entourage", "OST_SpecialityEquipment",
+        "OST_ElectricalEquipment", "OST_MechanicalEquipment",
+        "OST_DataDevices", "OST_CommunicationDevices", "OST_AudioVisualDevices"
+    ]))
     ceilings_ids = [
         e.Id for e in doc_elems
         if eid_val(e.Category.Id) == int(BuiltInCategory.OST_Ceilings)
@@ -523,6 +538,20 @@ def run_export_and_build(view, cfg, options, preview_only=False):
 
         else:
             # Режим "Интерьер"
+            # Все существующие стены (не сносимые) для полупрозрачности на этапах 02–08
+            dem_vals = set(eid_val(x) for x in dem_elems)
+            all_walls_ids = [e.Id for e in doc_elems if isinstance(e, Wall)]
+            exist_keep_walls = [
+                e.Id for e in doc_elems
+                if isinstance(e, Wall) and eid_val(e.CreatedPhaseId) != ph_new_val and eid_val(e.Id) not in dem_vals
+            ]
+            exist_keep_floors = [
+                e.Id for e in doc_elems
+                if eid_val(e.Category.Id) == int(BuiltInCategory.OST_Floors)
+                and eid_val(e.CreatedPhaseId) != ph_new_val
+                and eid_val(e.Id) not in dem_vals
+            ]
+
             # 1. Обмер
             if enabled_map.get("obmer", True):
                 st = stage_map["obmer"]
@@ -536,6 +565,10 @@ def run_export_and_build(view, cfg, options, preview_only=False):
                 view.get_Parameter(BuiltInParameter.VIEW_PHASE).Set(ph_new.Id)
                 if enabled_map.get("demontazh", True):
                     view.get_Parameter(BuiltInParameter.VIEW_PHASE_FILTER).Set(pf_prev_dem.Id)
+                    for eid in exist_keep_walls:
+                        view.SetElementOverrides(eid, ogs_wall_transp)
+                    for eid in exist_keep_floors:
+                        view.SetElementOverrides(eid, ogs_floor_halftone)
                     for eid in dem_elems:
                         view.SetElementOverrides(eid, ogs_red)
             if enabled_map.get("demontazh", True):
@@ -544,9 +577,13 @@ def run_export_and_build(view, cfg, options, preview_only=False):
 
             with revit.Transaction("Stage 2b Hide Future"):
                 view.get_Parameter(BuiltInParameter.VIEW_PHASE_FILTER).Set(pf_prev_new.Id)
+                for eid in exist_keep_walls:
+                    view.SetElementOverrides(eid, ogs_wall_transp)
+                for eid in exist_keep_floors:
+                    view.SetElementOverrides(eid, ogs_floor_halftone)
                 all_future = (
                     new_walls + finish_ids + doors_ids + furniture_ids +
-                    plumbing_ids + elec_fix_ids + light_fix_ids
+                    plumbing_ids + elec_fix_ids + light_fix_ids + final_decor_ids
                 )
                 if options["hide_ceilings"]:
                     all_future = all_future + ceilings_ids
@@ -569,7 +606,7 @@ def run_export_and_build(view, cfg, options, preview_only=False):
                         continue
                     with revit.Transaction("Stage 3 Walls {}".format(gi + 1)):
                         for eid in prev_group:
-                            view.SetElementOverrides(eid, ogs_empty)
+                            view.SetElementOverrides(eid, ogs_wall_transp)
                         safe_unhide(doc, view, grp)
                         for eid in grp:
                             view.SetElementOverrides(eid, ogs_blue)
@@ -578,11 +615,13 @@ def run_export_and_build(view, cfg, options, preview_only=False):
 
                 with revit.Transaction("Stage 3 Walls Done"):
                     for eid in prev_group:
-                        view.SetElementOverrides(eid, ogs_empty)
+                        view.SetElementOverrides(eid, ogs_wall_transp)
                 snap("walls_done", 3, st["label"], st["badge_color"], st["duration_done"])
             else:
                 with revit.Transaction("Stage 3 Unhide"):
                     safe_unhide(doc, view, new_walls)
+                    for eid in new_walls:
+                        view.SetElementOverrides(eid, ogs_wall_transp)
 
             def run_highlight_stage(stage_key, stage_idx, ids):
                 if not ids:
@@ -618,12 +657,16 @@ def run_export_and_build(view, cfg, options, preview_only=False):
                     snap("finish_mark", 5, st["label"], st["badge_color"], st["duration_mark"])
 
                     with revit.Transaction("Stage 5 Done"):
-                        for eid in finish_ids:
+                        for eid in finish_cat_ids:
                             view.SetElementOverrides(eid, ogs_empty)
+                        for eid in finish_wall_ids:
+                            view.SetElementOverrides(eid, ogs_wall_transp)
                     snap("finish_done", 5, st["label"], st["badge_color"], st["duration_done"])
                 else:
                     with revit.Transaction("Stage 5 Unhide"):
                         safe_unhide(doc, view, finish_ids)
+                        for eid in finish_wall_ids:
+                            view.SetElementOverrides(eid, ogs_wall_transp)
 
             # Начиная с мебели гарантированно скрываем потолки, если выбрана опция
             if options["hide_ceilings"] and ceilings_ids:
@@ -659,6 +702,7 @@ def run_export_and_build(view, cfg, options, preview_only=False):
             if enabled_map.get("final", True):
                 st = stage_map["final"]
                 with revit.Transaction("Stage 9 Final"):
+                    safe_unhide(doc, view, final_decor_ids)
                     vis_all = [
                         e.Id for e in FilteredElementCollector(doc, view.Id).WhereElementIsNotElementType()
                         if e.Category is not None and e.Category.CategoryType == CategoryType.Model

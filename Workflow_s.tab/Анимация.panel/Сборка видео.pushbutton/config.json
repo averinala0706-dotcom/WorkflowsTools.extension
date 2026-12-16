@@ -32,6 +32,7 @@
     "accent_red": [220, 38, 38],
     "accent_orange": [245, 130, 32],
     "accent_dark": [24, 24, 27],
+    "wall_transparency": 70,
     "ghost_transparency": 85
   },
   "keywords": {
@@ -113,6 +114,16 @@
       "enabled": true,
       "label": "09 · Готовый интерьер",
       "badge_color": [16, 128, 72],
+      "categories": [
+        "OST_Planting",
+        "OST_Entourage",
+        "OST_SpecialityEquipment",
+        "OST_ElectricalEquipment",
+        "OST_MechanicalEquipment",
+        "OST_DataDevices",
+        "OST_CommunicationDevices",
+        "OST_AudioVisualDevices"
+      ],
       "duration": 2.8
     }
   ],
